@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -76,12 +75,16 @@ func (d *LuaDataSource) Read(ctx context.Context, req datasource.ReadRequest, re
 
 	// My code
 
+	// Load data.input into a golang []string
+	var input []string
 	// Set the list to an empty list if it's not set.
 	if data.Input.IsNull() {
-		data.Input = types.ListValueMust(
-			types.StringType,
-			[]attr.Value{},
-		)
+		input = []string{}
+	} else {
+		resp.Diagnostics.Append(data.Input.ElementsAs(ctx, &input, false)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	// Initalizes a new lua stack.
@@ -97,11 +100,18 @@ func (d *LuaDataSource) Read(ctx context.Context, req datasource.ReadRequest, re
 		return
 	}
 
-	// Pushes the copiled script on to the stack.
-	L.Push(fn)
+	// Convert the Terraform list into a Lua array-style table.
+	inputTable := L.NewTable()
+	for _, value := range input {
+		inputTable.Append(lua.LString(value))
+	}
 
-	// Call the function with zero arguments and retain one result.
-	if err := L.PCall(0, 1, nil); err != nil {
+	// Push the compiled script and its input table onto the stack.
+	L.Push(fn)
+	L.Push(inputTable)
+
+	// Call the script with the input table as its sole argument and retain one result.
+	if err := L.PCall(1, 1, nil); err != nil {
 		resp.Diagnostics.AddError("Lua script runtime error", err.Error())
 		return
 	}
