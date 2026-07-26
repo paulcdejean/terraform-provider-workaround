@@ -50,7 +50,7 @@ func (p *WorkaroundProvider) Resources(ctx context.Context) []func() resource.Re
 
 func (p *WorkaroundProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
-		NewHelloDataSource,
+		NewJavaScriptDataSource,
 	}
 }
 
